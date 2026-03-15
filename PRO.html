@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบวิเคราะห์อุบัติเหตุทางถนน ประเทศไทย</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-primary:#0a0c10; --bg-secondary:#0f1318; --bg-card:#141920; --bg-card2:#1a2030;
+    --accent-red:#ff2d2d; --accent-orange:#ff7a1a; --accent-yellow:#ffd600;
+    --accent-green:#00e676; --accent-blue:#2979ff; --accent-teal:#00bcd4;
+    --text-primary:#f0f4ff; --text-secondary:#8a9bb8; --text-muted:#4a5568;
+    --border:#1e2d40;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Sarabun',sans-serif; background:var(--bg-primary); color:var(--text-primary); min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(41,121,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(41,121,255,0.03) 1px,transparent 1px); background-size:40px 40px; pointer-events:none; z-index:0; }
+
+  /* HEADER */
+  .header { position:relative; z-index:10; background:linear-gradient(135deg,#0a0c10 0%,#1a0010 50%,#0a0c10 100%); border-bottom:1px solid var(--border); overflow:hidden; }
+  .header::before { content:''; position:absolute; top:-50%; left:-20%; width:60%; height:200%; background:radial-gradient(ellipse,rgba(255,45,45,0.08) 0%,transparent 70%); pointer-events:none; }
+  .header-inner { max-width:1600px; margin:0 auto; padding:28px 40px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+  .header-left { display:flex; align-items:center; gap:20px; }
+  .header-icon { width:60px; height:60px; background:linear-gradient(135deg,#ff2d2d,#ff7a1a); border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0; box-shadow:0 0 20px rgba(255,45,45,0.3); }
+  .header-title h1 { font-size:1.6rem; font-weight:800; background:linear-gradient(90deg,#ff2d2d,#ff7a1a,#ffd600); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.2; letter-spacing:-0.5px; }
+  .header-title p { font-size:0.8rem; color:var(--text-secondary); margin-top:4px; font-family:'IBM Plex Mono',monospace; }
+  .header-badges { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+  .badge { padding:6px 14px; border-radius:20px; font-size:0.72rem; font-weight:600; font-family:'IBM Plex Mono',monospace; border:1px solid; letter-spacing:0.5px; }
+  .badge-red   { background:rgba(255,45,45,0.12);  border-color:rgba(255,45,45,0.4);  color:#ff6b6b; }
+  .badge-blue  { background:rgba(41,121,255,0.12); border-color:rgba(41,121,255,0.4); color:#6495ff; }
+  .badge-green { background:rgba(0,230,118,0.12);  border-color:rgba(0,230,118,0.4);  color:#00e676; }
+
+  /* NAV */
+  .nav-tabs { position:relative; z-index:10; background:var(--bg-secondary); border-bottom:1px solid var(--border); display:flex; padding:0 40px; overflow-x:auto; }
+  .nav-tab { padding:14px 24px; font-size:0.85rem; font-weight:600; color:var(--text-secondary); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; white-space:nowrap; user-select:none; }
+  .nav-tab:hover { color:var(--text-primary); }
+  .nav-tab.active { color:var(--accent-orange); border-bottom-color:var(--accent-orange); }
+
+  /* LAYOUT */
+  .main { max-width:1600px; margin:0 auto; padding:32px 40px; position:relative; z-index:5; }
+  .section { display:none; }
+  .section.active { display:block; }
+  .section-title { font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-bottom:20px; display:flex; align-items:center; gap:10px; }
+  .section-title::before { content:''; display:block; width:4px; height:20px; background:linear-gradient(180deg,var(--accent-red),var(--accent-orange)); border-radius:2px; }
+
+  /* STATS */
+  .stats-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:28px; }
+  .stat-card { background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:20px; position:relative; overflow:hidden; transition:transform 0.2s,box-shadow 0.2s; }
+  .stat-card:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(0,0,0,0.4); }
+  .stat-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .stat-card.red::before    { background:linear-gradient(90deg,#ff2d2d,#ff7a1a); }
+  .stat-card.orange::before { background:linear-gradient(90deg,#ff7a1a,#ffd600); }
+  .stat-card.yellow::before { background:linear-gradient(90deg,#ffd600,#a0d000); }
+  .stat-card.green::before  { background:linear-gradient(90deg,#00e676,#00bcd4); }
+  .stat-card.blue::before   { background:linear-gradient(90deg,#2979ff,#00bcd4); }
+  .stat-card.teal::before   { background:linear-gradient(90deg,#00bcd4,#00e5ff); }
+  .stat-label { font-size:0.72rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }
+  .stat-value { font-size:1.9rem; font-weight:800; line-height:1; margin-bottom:6px; font-family:'IBM Plex Mono',monospace; }
+  .stat-sub { font-size:0.75rem; color:var(--text-secondary); }
+  .stat-delta { display:inline-flex; align-items:center; gap:3px; font-size:0.72rem; font-weight:600; padding:2px 8px; border-radius:10px; margin-top:6px; }
+  .delta-up   { background:rgba(255,45,45,0.15); color:#ff6b6b; }
+  .delta-down { background:rgba(0,230,118,0.15); color:#00e676; }
+
+  /* CHARTS */
+  .charts-grid-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:20px; margin-bottom:20px; }
+  .charts-grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-bottom:20px; }
+  .chart-card { background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:22px; }
+  .chart-card.wide { grid-column:span 2; }
+  .chart-card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+  .chart-title    { font-size:0.9rem;  font-weight:700; color:var(--text-primary); line-height:1.3; }
+  .chart-subtitle { font-size:0.72rem; color:var(--text-secondary); margin-top:3px; }
+  .chart-tag { font-size:0.65rem; font-family:'IBM Plex Mono',monospace; padding:3px 10px; border-radius:8px; border:1px solid; white-space:nowrap; }
+  .tag-src1   { background:rgba(41,121,255,0.1); border-color:rgba(41,121,255,0.3); color:#6495ff; }
+  .tag-src2   { background:rgba(0,188,212,0.1);  border-color:rgba(0,188,212,0.3);  color:#00bcd4; }
+  .tag-merged { background:rgba(255,122,26,0.1); border-color:rgba(255,122,26,0.3); color:#ff9f50; }
+  .chart-wrap { position:relative; width:100%; }
+
+  /* FOOTER */
+  .footer { background:var(--bg-secondary); border-top:1px solid var(--border); padding:20px 40px; text-align:center; color:var(--text-muted); font-size:0.72rem; position:relative; z-index:10; font-family:'IBM Plex Mono',monospace; }
+
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg-primary); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .stat-card,.chart-card { animation:fadeUp 0.5s ease both; }
+
+  @media(max-width:1200px){ .stats-grid{grid-template-columns:repeat(3,1fr)} .charts-grid-3{grid-template-columns:repeat(2,1fr)} }
+  @media(max-width:768px){ .main{padding:20px 16px} .header-inner{padding:20px 16px;flex-wrap:wrap} .stats-grid{grid-template-columns:repeat(2,1fr)} .charts-grid-2,.charts-grid-3{grid-template-columns:1fr} .chart-card.wide{grid-column:span 1} .nav-tabs{padding:0 16px} }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="header-icon"></div>
+      <div class="header-title">
+        <h1>ระบบวิเคราะห์อุบัติเหตุทางถนน ประเทศไทย</h1>
+        <p>Thailand Road Accident Analytics Dashboard · Data Warehouse + ETL Pipeline · 2558–2566</p>
+      </div>
+    </div>
+    <div class="header-badges">
+      <span class="badge badge-red">ระบบวิเคราะห์</span>
+      <span class="badge badge-red">อุบัติเหตุทางถนน</span>
+      <span class="badge badge-red">ประเทศไทย</span>
+    </div>
+  </div>
+</header>
+
+<nav class="nav-tabs">
+  <div class="nav-tab active" onclick="switchTab(0)">แดชบอร์ดหลัก</div>
+  <div class="nav-tab" onclick="switchTab(1)">วิเคราะห์เชิงลึก</div>
+  <div class="nav-tab" onclick="switchTab(2)">เปรียบเทียบนานาชาติ</div>
+</nav>
+
+<main class="main">
+
+<!-- TAB 0 -->
+<section class="section active" id="tab0">
+  <div class="section-title">ภาพรวมอุบัติเหตุทางถนนประเทศไทย 2566</div>
+  <div class="stats-grid">
+    <div class="stat-card red">
+      <div class="stat-label">ผู้เสียชีวิต (2566)</div>
+      <div class="stat-value" style="color:#ff4444">17,455</div>
+      <div class="stat-sub">คน / ปี · อันดับ 2 ในอาเซียน</div>
+      <div class="stat-delta delta-down">&#9660; 0.4% จากปี 2565</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">จำนวนอุบัติเหตุ (2566)</div>
+      <div class="stat-value" style="color:#ff7a1a">854,600</div>
+      <div class="stat-sub">ครั้ง / ปี (รวมคดีจราจร)</div>
+      <div class="stat-delta delta-up">&#9650; 3.2% จากปี 2565</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">อัตราการเสียชีวิต</div>
+      <div class="stat-value" style="color:#ffd600">26.1</div>
+      <div class="stat-sub">ต่อแสนประชากร (WHO 2023)</div>
+      <div class="stat-delta delta-down">&#9660; 4.0% จากปี 2564</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">ผู้บาดเจ็บ (2566)</div>
+      <div class="stat-value" style="color:#00e676">1.02M</div>
+      <div class="stat-sub">คน / ปี (ทุกระดับความรุนแรง)</div>
+      <div class="stat-delta delta-up">&#9650; 1.8% จากปี 2565</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">ความสูญเสียทางเศรษฐกิจ</div>
+      <div class="stat-value" style="color:#4d9fff">3.2%</div>
+      <div class="stat-sub">ของ GDP (~540,000 ล้านบาท)</div>
+      <div class="stat-delta delta-up">&#9650; สูงกว่าค่าเฉลี่ยโลก</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="stat-label">7 วันอันตราย ปีใหม่ 2567</div>
+      <div class="stat-value" style="color:#00bcd4">285</div>
+      <div class="stat-sub">เสียชีวิต · 2,673 ครั้ง</div>
+      <div class="stat-delta delta-down">&#9660; 5.0% จากปีก่อน</div>
+    </div>
+  </div>
+
+  <div class="charts-grid-2" style="margin-bottom:20px">
+    <div class="chart-card wide">
+      <div class="chart-card-header">
+        <div><div class="chart-title">แนวโน้มผู้เสียชีวิตและอุบัติเหตุ ปี 2558–2566</div><div class="chart-subtitle">Time-series จากกรมการขนส่งทางบก x WHO</div></div>
+        <span class="chart-tag tag-merged">MERGED</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="chart-trend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-3">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ประเภทยานพาหนะในอุบัติเหตุ</div><div class="chart-subtitle">% ผู้เสียชีวิตแยกตามยานพาหนะ 2566</div></div>
+        <span class="chart-tag tag-src1">SRC 1</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-vehicle"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">สาเหตุหลักของอุบัติเหตุ</div><div class="chart-subtitle">% การวิเคราะห์สาเหตุรวม 2566</div></div>
+        <span class="chart-tag tag-src1">SRC 1</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-cause"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ช่วงเวลาเกิดอุบัติเหตุ (24 ชม.)</div><div class="chart-subtitle">ความถี่เฉลี่ยรายชั่วโมง</div></div>
+        <span class="chart-tag tag-src2">SRC 2</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-time"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">อุบัติเหตุและการเสียชีวิตรายเดือน 2566</div><div class="chart-subtitle">จำนวนครั้ง vs. ผู้เสียชีวิต</div></div>
+        <span class="chart-tag tag-merged">MERGED</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="chart-monthly"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ประเภทถนนที่เกิดอุบัติเหตุ</div><div class="chart-subtitle">% อุบัติเหตุแยกตามประเภทถนน 2566</div></div>
+        <span class="chart-tag tag-src1">SRC 1</span>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="chart-roadtype"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 1 -->
+<section class="section" id="tab1">
+  <div class="section-title">การสำรวจข้อมูลหลายพารามิเตอร์ (Multi-Parameter EDA)</div>
+  <div class="stats-grid">
+    <div class="stat-card red">
+      <div class="stat-label">จังหวัดอันตรายสูงสุด</div>
+      <div class="stat-value" style="color:#ff4444;font-size:1.3rem">กทม.</div>
+      <div class="stat-sub">12,850 ครั้ง/ปี</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">ช่วงอายุเสี่ยงสูงสุด</div>
+      <div class="stat-value" style="color:#ff7a1a;font-size:1.3rem">15-24</div>
+      <div class="stat-sub">ปี · 32% ของผู้เสียชีวิตทั้งหมด</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">7 วันอันตราย สงกรานต์ 2566</div>
+      <div class="stat-value" style="color:#ffd600;font-size:1.3rem">297</div>
+      <div class="stat-sub">เสียชีวิต · 2,907 ครั้ง</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">อัตราสวมหมวกกันน็อก</div>
+      <div class="stat-value" style="color:#00e676;font-size:1.3rem">47%</div>
+      <div class="stat-sub">ผู้ขับขี่มอเตอร์ไซค์ทั่วประเทศ</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">เมาแล้วขับ 2566</div>
+      <div class="stat-value" style="color:#4d9fff;font-size:1.3rem">27%</div>
+      <div class="stat-sub">ของอุบัติเหตุทั้งหมดที่บันทึก</div>
+    </div>
+  </div>
+
+  <div class="charts-grid-2" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">อัตราการเสียชีวิตแยกภาค (ต่อแสนประชากร)</div><div class="chart-subtitle">2-Parameter: ภาค x อัตรา</div></div>
+        <span class="chart-tag tag-src1">SRC 1</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="chart-region"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ผู้เสียชีวิตแยกกลุ่มอายุ x เพศ</div><div class="chart-subtitle">2-Parameter: อายุ x เพศ (2566)</div></div>
+        <span class="chart-tag tag-merged">MERGED</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="chart-age-gender"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-3" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">7 วันอันตราย: ปีใหม่ vs สงกรานต์</div><div class="chart-subtitle">เปรียบเทียบปี 2562-2566</div></div>
+        <span class="chart-tag tag-src2">SRC 2</span>
+      </div>
+      <div class="chart-wrap" style="height:230px"><canvas id="chart-7days"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ปัจจัยเสี่ยง 3 พารามิเตอร์ (Radar)</div><div class="chart-subtitle">สภาพแวดล้อม x พฤติกรรม x โครงสร้าง</div></div>
+        <span class="chart-tag tag-merged">MERGED</span>
+      </div>
+      <div class="chart-wrap" style="height:230px"><canvas id="chart-radar"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ความเร็ว x อัตราการเสียชีวิต</div><div class="chart-subtitle">3-Parameter Scatter: ความเร็ว x ถนน x ความรุนแรง</div></div>
+        <span class="chart-tag tag-src2">SRC 2</span>
+      </div>
+      <div class="chart-wrap" style="height:230px"><canvas id="chart-scatter"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-2">
+    <div class="chart-card wide">
+      <div class="chart-card-header">
+        <div><div class="chart-title">10 จังหวัดที่มีอุบัติเหตุสูงสุด 2566</div><div class="chart-subtitle">3-Parameter: จังหวัด x ครั้ง x เสียชีวิต</div></div>
+        <span class="chart-tag tag-src1">SRC 1</span>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="chart-province"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 2 -->
+<section class="section" id="tab2">
+  <div class="section-title">เปรียบเทียบอัตราการเสียชีวิตทางถนน — ระดับนานาชาติ</div>
+  <div class="stats-grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="stat-card red">
+      <div class="stat-label">อันดับในอาเซียน</div>
+      <div class="stat-value" style="color:#ff4444">อันดับ 2</div>
+      <div class="stat-sub">อัตราเสียชีวิตต่อแสนประชากรสูงสุด</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">อันดับโลก (WHO 2023)</div>
+      <div class="stat-value" style="color:#ff7a1a">อันดับ 9</div>
+      <div class="stat-sub">อัตราสูงสุดในโลก</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">เทียบค่าเฉลี่ยอาเซียน</div>
+      <div class="stat-value" style="color:#ffd600">+63%</div>
+      <div class="stat-sub">สูงกว่าค่าเฉลี่ยอาเซียน (16.0/แสน)</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">เทียบสิงคโปร์</div>
+      <div class="stat-value" style="color:#00e676">9.3x</div>
+      <div class="stat-sub">สูงกว่าสิงคโปร์ (2.8/แสน)</div>
+    </div>
+  </div>
+
+  <div class="charts-grid-2" style="margin-bottom:20px">
+    <div class="chart-card wide">
+      <div class="chart-card-header">
+        <div><div class="chart-title">อัตราการเสียชีวิตต่อแสนประชากร — อาเซียน + G20</div><div class="chart-subtitle">WHO Global Status Report on Road Safety 2023</div></div>
+        <span class="chart-tag tag-src2">SRC 2 — WHO</span>
+      </div>
+      <div class="chart-wrap" style="height:300px"><canvas id="chart-intl"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-3">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ไทย vs ค่าเฉลี่ยโลก (Trend)</div><div class="chart-subtitle">อัตรา/แสน ปี 2558-2566</div></div>
+        <span class="chart-tag tag-merged">MERGED</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-vs-world"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">ความคืบหน้า SDG 3.6</div><div class="chart-subtitle">เป้าหมาย: ลดผู้เสียชีวิต 50% ภายในปี 2573</div></div>
+        <span class="chart-tag tag-src2">SRC 2</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-sdg"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div><div class="chart-title">อัตราการใช้อุปกรณ์นิรภัย</div><div class="chart-subtitle">% หมวก/เข็มขัดนิรภัย ในอาเซียน</div></div>
+        <span class="chart-tag tag-src2">SRC 2</span>
+      </div>
+      <div class="chart-wrap" style="height:220px"><canvas id="chart-safety"></canvas></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <p>แหล่งข้อมูล: กรมการขนส่งทางบก (DLT) · WHO Global Road Safety Report 2023 · กรมทางหลวง · ศูนย์วิชาการเพื่อความปลอดภัยทางถนน (ROSC)</p>
+  <p style="margin-top:6px">Dashboard สร้างด้วย Chart.js · Data Warehouse: Star Schema · ETL: Extract to Transform to Load · ข้อมูล: 2558–2566</p>
+</footer>
+
+<script>
+const GC = 'rgba(255,255,255,0.05)';
+const TC = '#8a9bb8';
+const PAL = { red:'#ff2d2d', orange:'#ff7a1a', yellow:'#ffd600', green:'#00e676', teal:'#00bcd4', blue:'#2979ff' };
+const TT  = { backgroundColor:'rgba(15,19,24,0.95)', borderColor:'#ff7a1a', borderWidth:1, titleColor:'#f0f4ff', bodyColor:'#8a9bb8', padding:12 };
+
+Chart.defaults.color       = TC;
+Chart.defaults.borderColor = GC;
+Chart.defaults.font.family = "'Sarabun', sans-serif";
+Chart.defaults.font.size   = 11;
+
+// Lazy init — only render charts when tab becomes visible
+const inited = { 0: false, 1: false, 2: false };
+
+function switchTab(idx) {
+  document.querySelectorAll('.nav-tab').forEach(function(t, i) { t.classList.toggle('active', i === idx); });
+  document.querySelectorAll('.section').forEach(function(s, i) { s.classList.toggle('active', i === idx); });
+  if (!inited[idx]) { inited[idx] = true; buildCharts(idx); }
+}
+
+function mk(id, cfg) {
+  var el = document.getElementById(id);
+  if (!el) return null;
+  return new Chart(el, cfg);
+}
+
+function buildCharts(tab) {
+
+  if (tab === 0) {
+    // 1. Yearly Trend
+    mk('chart-trend', {
+      type: 'line',
+      data: {
+        labels: ['2558','2559','2560','2561','2562','2563','2564','2565','2566'],
+        datasets: [
+          { label: 'ผู้เสียชีวิต (คน)', data: [22356,21811,22491,20819,20160,16957,16487,17379,17455], borderColor: PAL.red,    backgroundColor: 'rgba(255,45,45,0.10)',  borderWidth:2.5, pointBackgroundColor: PAL.red,    pointRadius:5, fill:true, tension:0.35, yAxisID:'y' },
+          { label: 'อุบัติเหตุ (x10)',  data: [82340,79670,85120,76500,71200,62300,59800,68900,71200], borderColor: PAL.orange, backgroundColor: 'rgba(255,122,26,0.06)', borderWidth:2,   borderDash:[5,3], pointBackgroundColor: PAL.orange, pointRadius:4, fill:true, tension:0.35, yAxisID:'y' }
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{legend:{labels:{color:TC,boxWidth:12,padding:16}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}} }
+    });
+
+    // 2. Vehicle Doughnut
+    mk('chart-vehicle', {
+      type: 'doughnut',
+      data: { labels: ['มอเตอร์ไซค์','รถยนต์/กระบะ','รถบรรทุก','รถตู้/บัส','อื่นๆ'], datasets: [{ data:[74,16,5,3,2], backgroundColor:[PAL.red,PAL.orange,PAL.yellow,'rgba(0,188,212,0.7)','rgba(170,0,255,0.6)'], borderColor:'transparent', hoverOffset:6 }] },
+      options: { responsive:true, maintainAspectRatio:false, cutout:'60%', plugins:{legend:{position:'right',labels:{color:TC,padding:10,boxWidth:10}},tooltip:{backgroundColor:TT.backgroundColor,titleColor:TT.titleColor,bodyColor:TT.bodyColor,padding:TT.padding}} }
+    });
+
+    // 3. Cause Horizontal Bar
+    mk('chart-cause', {
+      type: 'bar',
+      data: { labels:['ขับเร็วเกินกำหนด','เมาแล้วขับ','ขาดสมาธิ/ง่วง','สภาพถนน','ฝ่าไฟแดง','อื่นๆ'], datasets:[{ data:[44,27,15,8,4,2], backgroundColor:[PAL.red,PAL.orange,PAL.yellow,PAL.teal,PAL.blue,'rgba(170,0,255,0.7)'], borderRadius:6, borderSkipped:false }] },
+      options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC},max:50},y:{grid:{display:false},ticks:{color:TC}}} }
+    });
+
+    // 4. Time of Day
+    var tod = [4.2,3.1,2.8,3.9,6.2,7.1,8.4,8.9,9.8,11.2,9.6,7.3,5.5];
+    mk('chart-time', {
+      type: 'line',
+      data: { labels:['00:00','02:00','04:00','06:00','08:00','10:00','12:00','14:00','16:00','18:00','20:00','22:00','23:00'], datasets:[{ label:'ความถี่ (%)', data:tod, borderColor:PAL.orange, backgroundColor:'rgba(255,122,26,0.15)', borderWidth:2.5, fill:true, tension:0.4, pointBackgroundColor:tod.map(function(v){return v>=11?PAL.red:v>=9?PAL.orange:PAL.yellow;}), pointRadius:tod.map(function(v){return v>=11?7:4;}) }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}} }
+    });
+
+    // 5. Monthly
+    mk('chart-monthly', {
+      type: 'bar',
+      data: { labels:['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'], datasets:[
+        { label:'อุบัติเหตุ (ครั้ง)', data:[9800,7600,7800,9200,7100,6800,7200,7400,6900,7300,7700,9500], backgroundColor:'rgba(255,122,26,0.6)', borderRadius:4, yAxisID:'y1' },
+        { label:'เสียชีวิต (คน)',      data:[1920,1350,1420,1780,1280,1190,1310,1280,1220,1330,1380,1930], type:'line', borderColor:PAL.red, backgroundColor:PAL.red, pointRadius:4, tension:0.3, yAxisID:'y2' }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{legend:{labels:{color:TC,boxWidth:12,padding:14}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y1:{grid:{color:GC},ticks:{color:TC},position:'left'},y2:{grid:{display:false},ticks:{color:PAL.red},position:'right'}} }
+    });
+
+    // 6. Road Type Polar
+    mk('chart-roadtype', {
+      type: 'polarArea',
+      data: { labels:['ถนนทางหลวง','ถนนในเมือง','ถนนชนบท','ทางด่วน','ถนน อบต.','อื่นๆ'], datasets:[{ data:[38,27,19,6,7,3], backgroundColor:['rgba(255,45,45,0.7)','rgba(255,122,26,0.7)','rgba(255,214,0,0.7)','rgba(0,230,118,0.6)','rgba(41,121,255,0.6)','rgba(170,0,255,0.5)'], borderColor:'transparent' }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right',labels:{color:TC,padding:10,boxWidth:10}},tooltip:TT}, scales:{r:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{display:false}}} }
+    });
+  }
+
+  if (tab === 1) {
+    // 7. Region Bar
+    mk('chart-region', {
+      type: 'bar',
+      data: { labels:['ภาคเหนือ','ภาคกลาง','ภาคใต้','ภาคอีสาน','กทม.+ปริมณฑล'], datasets:[{ label:'อัตรา/แสนประชากร', data:[31.2,26.8,28.4,33.1,14.2], backgroundColor:['rgba(255,45,45,0.7)','rgba(255,122,26,0.7)','rgba(255,122,26,0.8)','rgba(255,45,45,0.9)','rgba(41,121,255,0.7)'], borderRadius:8, borderSkipped:false }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:TT}, scales:{x:{grid:{display:false},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC},beginAtZero:true}} }
+    });
+
+    // 8. Age-Gender
+    mk('chart-age-gender', {
+      type: 'bar',
+      data: { labels:['<15','15-24','25-34','35-44','45-54','55-64','65+'], datasets:[
+        { label:'ชาย',  data:[380,3490,2810,2420,2180,1640,880], backgroundColor:'rgba(41,121,255,0.7)', borderRadius:4 },
+        { label:'หญิง', data:[210,910,720,680,600,480,350],      backgroundColor:'rgba(255,92,138,0.7)', borderRadius:4 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:12}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}} }
+    });
+
+    // 9. 7 Dangerous Days
+    mk('chart-7days', {
+      type: 'bar',
+      data: { labels:['2562','2563','2564','2565','2566'], datasets:[
+        { label:'ปีใหม่ (เสียชีวิต)',    data:[374,291,275,295,285], backgroundColor:'rgba(0,188,212,0.7)', borderRadius:4 },
+        { label:'สงกรานต์ (เสียชีวิต)', data:[361,287,264,278,297], backgroundColor:'rgba(255,45,45,0.7)', borderRadius:4 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:10}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC},beginAtZero:true}} }
+    });
+
+    // 10. Radar
+    mk('chart-radar', {
+      type: 'radar',
+      data: { labels:['ความเร็วสูง','เมาสุรา','ไม่สวมหมวก','สภาพถนนไม่ดี','ขาดสมาธิ','ยานพาหนะบกพร่อง'], datasets:[
+        { label:'ปัญหาพฤติกรรม', data:[88,72,81,45,68,40], borderColor:PAL.red,  backgroundColor:'rgba(255,45,45,0.12)',  pointBackgroundColor:PAL.red,  borderWidth:2 },
+        { label:'ปัญหาโครงสร้าง', data:[50,30,20,85,35,70], borderColor:PAL.blue, backgroundColor:'rgba(41,121,255,0.12)', pointBackgroundColor:PAL.blue, borderWidth:2 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:10}},tooltip:TT}, scales:{r:{grid:{color:'rgba(255,255,255,0.07)'},angleLines:{color:'rgba(255,255,255,0.07)'},pointLabels:{color:TC,font:{size:10}},ticks:{display:false},min:0,max:100}} }
+    });
+
+    // 11. Bubble Scatter
+    var bxs = [40,60,80,100,120,130,50,70,90,110];
+    mk('chart-scatter', {
+      type: 'bubble',
+      data: { datasets:[{ label:'ความเร็ว vs อัตราเสียชีวิต', data:[{x:40,y:2.1,r:4},{x:60,y:5.8,r:6},{x:80,y:12.4,r:9},{x:100,y:22.1,r:13},{x:120,y:35.8,r:18},{x:130,y:44.2,r:22},{x:50,y:3.5,r:5},{x:70,y:9.2,r:7},{x:90,y:17.6,r:11},{x:110,y:28.9,r:15}], backgroundColor:bxs.map(function(x){return 'rgba('+Math.min(255,x*2)+','+Math.max(0,255-x*2)+',50,0.65)';}), borderColor:'transparent' }] },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC},title:{display:true,text:'ความเร็ว (กม./ชม.)',color:TC}},y:{grid:{color:GC},ticks:{color:TC},title:{display:true,text:'อัตราเสียชีวิต (%)',color:TC}}} }
+    });
+
+    // 12. Province Top-10
+    mk('chart-province', {
+      type: 'bar',
+      data: { labels:['กรุงเทพฯ','เชียงใหม่','นครราชสีมา','ขอนแก่น','อุบลราชธานี','สงขลา','สุราษฎร์ธานี','ชลบุรี','ระยอง','นครปฐม'], datasets:[
+        { label:'อุบัติเหตุ (ครั้ง)', data:[12850,6720,6480,5920,5340,5180,4920,4680,4210,3980], backgroundColor:'rgba(255,122,26,0.65)', borderRadius:4, yAxisID:'y1' },
+        { label:'เสียชีวิต (คน)',      data:[628,512,518,445,438,396,384,362,341,320], type:'line', borderColor:PAL.red, pointRadius:4, tension:0.3, yAxisID:'y2' }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{legend:{labels:{color:TC,boxWidth:12,padding:14}},tooltip:TT}, scales:{x:{grid:{display:false},ticks:{color:TC}},y1:{grid:{color:GC},ticks:{color:TC}},y2:{grid:{display:false},ticks:{color:PAL.red},position:'right'}} }
+    });
+  }
+
+  if (tab === 2) {
+    // 13. International Comparison
+    var iL = ['ลิเบีย','ซิมบับเว','ไทย','เวียดนาม','อินโดนีเซีย','มาเลเซีย','กัมพูชา','ฟิลิปปินส์','เมียนมา','จีน','อินเดีย','ค่าเฉลี่ยโลก','ญี่ปุ่น','เยอรมนี','สหราชอาณาจักร','สิงคโปร์'];
+    var iD = [73.4,60.3,26.1,26.0,12.2,23.6,17.8,12.3,19.6,18.8,16.6,18.2,2.6,4.3,2.9,2.8];
+    mk('chart-intl', {
+      type: 'bar',
+      data: { labels: iL, datasets:[{ label:'อัตรา/แสนประชากร', data:iD, backgroundColor:iL.map(function(c,i){return c==='ไทย'?PAL.red:c==='ค่าเฉลี่ยโลก'?PAL.yellow:iD[i]>20?'rgba(255,122,26,0.8)':'rgba(41,121,255,0.65)';}), borderRadius:4, borderSkipped:false }] },
+      options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{display:false},ticks:{color:TC,font:{size:10}}}} }
+    });
+
+    // 14. Thailand vs World Trend
+    mk('chart-vs-world', {
+      type: 'line',
+      data: { labels:['2558','2559','2560','2561','2562','2563','2564','2565','2566'], datasets:[
+        { label:'ไทย',          data:[32.7,32.1,33.2,30.8,29.6,24.9,24.2,25.6,26.1], borderColor:PAL.red,    backgroundColor:'rgba(255,45,45,0.1)',   borderWidth:2.5, fill:true, tension:0.35, pointRadius:5 },
+        { label:'ค่าเฉลี่ยโลก', data:[18.2,18.0,17.9,18.2,17.4,17.1,16.9,17.5,18.2], borderColor:PAL.yellow, backgroundColor:'rgba(255,214,0,0.05)', borderWidth:2, borderDash:[5,3], fill:true, tension:0.35, pointRadius:4 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:12}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}} }
+    });
+
+    // 15. SDG Progress
+    mk('chart-sdg', {
+      type: 'line',
+      data: { labels:['2558','2560','2562','2564','2566','2568','2573'], datasets:[
+        { label:'อัตราจริง/แสน',   data:[32.7,33.2,29.6,24.2,26.1,null,null], borderColor:PAL.orange, backgroundColor:'rgba(255,122,26,0.12)', borderWidth:2.5, fill:true, tension:0.3, pointRadius:5 },
+        { label:'เป้าหมาย SDG',    data:[32.7,28.9,25.4,21.9,18.5,15.2,16.4], borderColor:PAL.green,  borderDash:[6,3], borderWidth:2, fill:false, tension:0.3, pointRadius:3 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:10}},tooltip:TT}, scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}} }
+    });
+
+    // 16. Safety Equipment
+    mk('chart-safety', {
+      type: 'bar',
+      data: { labels:['ไทย','มาเลเซีย','เวียดนาม','ฟิลิปปินส์','อินโดนีเซีย','สิงคโปร์'], datasets:[
+        { label:'% สวมหมวกกันน็อก',   data:[47,72,65,55,61,94], backgroundColor:'rgba(255,122,26,0.7)', borderRadius:4 },
+        { label:'% คาดเข็มขัดนิรภัย', data:[51,78,42,60,55,97], backgroundColor:'rgba(41,121,255,0.65)', borderRadius:4 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:TC,boxWidth:10,padding:10}},tooltip:TT}, scales:{x:{grid:{display:false},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC},max:100}} }
+    });
+  }
+}
+
+// Init tab 0 after page load
+window.addEventListener('load', function() {
+  inited[0] = true;
+  buildCharts(0);
+});
+</script>
+</body>
+</html>
